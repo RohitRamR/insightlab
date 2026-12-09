@@ -126,6 +126,20 @@ How it works:
 - **Active learning:** after random picks, the next comments rotate between ones the model is unsure about, likely rare cases, rule-flagged comments (training only) and random ones.
 - **Privacy:** labels, the model and predictions live only in the git-ignored SQLite database. The app sends no text anywhere. Claude read the public review and comment texts only to label them, at the analyst's request.
 
+## Comment Copilot
+
+**Comment Copilot** (sidebar) finds customer questions in Mosaic's own comments and reviews and groups them by what is asked. Each group has a draft reply for the team to review.
+
+- **Finding questions:** it uses the ML Lab model when one has been trained, and the keyword rules otherwise.
+- **Groups:** safety and suitability, how to use, how long, stopping, "is this normal", which product, and other.
+- **Drafts are deliberately general.** Commenters often mention a health condition in public, so a reply never tells someone whether they personally can take a product. It points them to the product's QR label check in OnTrack (`https://ontrack-rho.vercel.app/check/<product>`) or to a doctor.
+- **The medical content lives only in OnTrack's checker,** so the two can't drift apart.
+- **Current run:** 676 Mosaic questions. 71 of them name a product the checker covers. The rest get a "check the label and ask a doctor" draft.
+- **Limits:**
+  - Nothing is ever posted.
+  - Reply threads aren't collected, so some questions may already have an answer.
+  - Counts come from a model trained on AI-made labels.
+
 ## Research rules built into the product
 
 - Original feedback is stored verbatim and never edited; analyst corrections are stored separately and survive re-analysis.

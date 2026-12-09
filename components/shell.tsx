@@ -6,7 +6,7 @@ import { useState, useTransition } from "react";
 import clsx from "clsx";
 import {
   LayoutDashboard, FolderKanban, Building2, Package, MessageSquareText, Mic, AlertTriangle, Users, Swords, Radar,
-  FlaskConical, BrainCircuit, TrendingUp, FileText, Library, Settings, Menu, X, Search, Plus, PlugZap, Scale,
+  FlaskConical, BrainCircuit, MessagesSquare, TrendingUp, FileText, Library, Settings, Menu, X, Search, Plus, PlugZap, Scale,
 } from "lucide-react";
 import { setCurrentProject } from "@/lib/actions";
 
@@ -25,6 +25,7 @@ const NAV = [
   { href: "/opportunities", label: "Opportunity Radar", icon: Radar },
   { href: "/solution-lab", label: "Solution Lab", icon: FlaskConical },
   { href: "/ml", label: "ML Lab", icon: BrainCircuit },
+  { href: "/copilot", label: "Comment Copilot", icon: MessagesSquare },
   { href: "/trends", label: "Market Trends", icon: TrendingUp },
   { href: "/reports", label: "Reports", icon: FileText },
   { href: "/evidence", label: "Evidence Library", icon: Library },
