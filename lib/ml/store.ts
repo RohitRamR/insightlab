@@ -31,6 +31,8 @@ function ensure() {
     CREATE TABLE IF NOT EXISTS ml_skips (feedback_id TEXT PRIMARY KEY, at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS ml_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, metrics_json TEXT NOT NULL, model BLOB, idf BLOB);
     CREATE TABLE IF NOT EXISTS ml_predictions (feedback_id TEXT PRIMARY KEY, run_id INTEGER NOT NULL, relevant REAL, question REAL, problem REAL);`);
+  const cols = new Set((db().prepare("PRAGMA table_info(ml_labels)").all() as { name: string }[]).map((c) => c.name));
+  if (!cols.has("labeller")) db().exec("ALTER TABLE ml_labels ADD COLUMN labeller TEXT NOT NULL DEFAULT 'human'");
 }
 
 type Rec = { id: string; text: string; mosaic: number; irr: number; excl: string | null; rating: number | null; sentiment: string | null; statements: string | null };
@@ -117,13 +119,14 @@ export function nextToLabel(split: "test" | "train"): { id: string; text: string
 }
 const pick = (r: Rec) => ({ id: r.id, text: r.text });
 
-export function saveLabel(id: string, split: "test" | "train", v: Record<Label, boolean>, pickedBy: string) {
+/** labeller: "human" (the labelling screen) or "claude" (an AI annotator; shown as such on every result). */
+export function saveLabel(id: string, split: "test" | "train", v: Record<Label, boolean>, pickedBy: string, labeller: "human" | "claude" = "human") {
   ensure();
   // Off-topic comments can't be product questions or problems.
   const rel = v.relevant;
-  run(`INSERT INTO ml_labels (feedback_id, split, relevant, question, problem, picked_by, labelled_at) VALUES (?,?,?,?,?,?,?)
-       ON CONFLICT(feedback_id) DO UPDATE SET relevant=excluded.relevant, question=excluded.question, problem=excluded.problem, labelled_at=excluded.labelled_at`,
-    id, split, rel ? 1 : 0, rel && v.question ? 1 : 0, rel && v.problem ? 1 : 0, pickedBy, now());
+  run(`INSERT INTO ml_labels (feedback_id, split, relevant, question, problem, picked_by, labelled_at, labeller) VALUES (?,?,?,?,?,?,?,?)
+       ON CONFLICT(feedback_id) DO UPDATE SET relevant=excluded.relevant, question=excluded.question, problem=excluded.problem, labelled_at=excluded.labelled_at, labeller=excluded.labeller`,
+    id, split, rel ? 1 : 0, rel && v.question ? 1 : 0, rel && v.problem ? 1 : 0, pickedBy, now(), labeller);
   cache = null;
 }
 export function skip(id: string) { ensure(); run("INSERT OR IGNORE INTO ml_skips (feedback_id, at) VALUES (?, ?)", id, now()); }
@@ -134,7 +137,7 @@ export function undoLast(split: "test" | "train") {
   cache = null;
 }
 
-type LabelRow = { feedback_id: string; split: string; picked_by: string; relevant: number; question: number; problem: number; text: string };
+type LabelRow = { feedback_id: string; split: string; picked_by: string; labeller: string; relevant: number; question: number; problem: number; text: string };
 const labelled = () => all<LabelRow>(`SELECT l.*, f.original_text AS text FROM ml_labels l JOIN feedback_records f ON f.id = l.feedback_id`);
 
 let idfCache: Float32Array | null = null;
@@ -161,7 +164,7 @@ export type LabelResult = {
   ml: Counts & { p: number; r: number; f1: number }; rules: Counts & { p: number; r: number; f1: number };
   diffCI: { lo: number; hi: number };
 };
-export type RunMetrics = { trainN: number; testN: number; results: LabelResult[]; corpus?: { total: number; mosaic: number; byLabel: Record<Label, { ml: number; rules: number; mlOnly: number; rulesOnly: number }> } };
+export type RunMetrics = { trainN: number; testN: number; labellers?: Record<string, number>; results: LabelResult[]; corpus?: { total: number; mosaic: number; byLabel: Record<Label, { ml: number; rules: number; mlOnly: number; rulesOnly: number }> } };
 
 /**
  * Trains on the training labels (model settings chosen by cross-validation on training data only),
@@ -196,7 +199,9 @@ export function trainAndEvaluate(): RunMetrics {
   // Score every record (predictions only; the heuristic analysis is untouched).
   const all_ = [...recById.values()];
   const byLabel = Object.fromEntries(LABELS.map((l) => [l, { ml: 0, rules: 0, mlOnly: 0, rulesOnly: 0 }])) as NonNullable<RunMetrics["corpus"]>["byLabel"];
-  const metrics: RunMetrics = { trainN: tr.length, testN: te.length, results };
+  const labellers: Record<string, number> = {};
+  for (const r of rows) labellers[r.labeller] = (labellers[r.labeller] ?? 0) + 1;
+  const metrics: RunMetrics = { trainN: tr.length, testN: te.length, labellers, results };
   const blob = (a: Float32Array) => new Uint8Array(a.buffer.slice(0));
   const packed = new Float32Array(LABELS.length * (DIM + 2));
   LABELS.forEach((l, i) => { packed.set(models[l].w, i * (DIM + 2)); packed[i * (DIM + 2) + DIM] = models[l].b; packed[i * (DIM + 2) + DIM + 1] = thresholds[l]; });

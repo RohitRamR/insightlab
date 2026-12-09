@@ -36,7 +36,7 @@ export default async function MlLab() {
   return (
     <>
       <PageHeader title="ML Lab"
-        subtitle="Trains a local text classifier on your own labels and measures it against the keyword rules on a frozen random test set. Runs entirely on this computer; no customer text is sent anywhere. The existing analysis, problems and scores are not changed."
+        subtitle="Trains a local text classifier on labelled comments and measures it against the keyword rules on a frozen random test set. Runs entirely on this computer; no customer text is sent anywhere. The existing analysis, problems and scores are not changed."
         actions={<TrainButton disabled={p.test < 20 || p.train < 20} />} />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -53,6 +53,9 @@ export default async function MlLab() {
 
       {m && (
         <>
+          {(m.labellers?.claude ?? 0) > 0 && (
+            <div className="mt-6"><Note tone="warn"><b>Labels by an AI annotator, not a human.</b> {m.labellers!.claude} of {(m.labellers!.claude ?? 0) + (m.labellers!.human ?? 0)} labels were assigned by Claude, reading each comment once. These results show how well the model agrees with Claude’s judgement — not human-verified accuracy. Relabel the test set yourself in the labelling screen to get a human-checked result.</Note></div>
+          )}
           <Card title={`ML vs keyword rules — frozen test set (${m.testN} records, trained on ${m.trainN})`} className="mt-6">
             <table className="w-full text-sm">
               <thead><tr className="text-left text-xs text-muted"><th className="pb-2">Label</th><th className="pb-2">Keyword rules</th><th className="pb-2">ML model</th><th className="pb-2">Verdict</th></tr></thead>
@@ -88,7 +91,7 @@ export default async function MlLab() {
 
       <Card title="How it works" className="mt-6">
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
-          <li><b>Labels:</b> three yes/no questions per comment, labelled by the analyst without seeing the rules’ answer.</li>
+          <li><b>Labels:</b> three yes/no questions per comment, labelled without seeing the rules’ answer — by an analyst in the labelling screen, or by an AI annotator (flagged above when used).</li>
           <li><b>Test set:</b> {p.testSize} Mosaic records drawn at random once and frozen. Duplicate texts are removed, and training never uses a test record or any record with the same text.</li>
           <li><b>Model:</b> word and character n-grams (handles Hinglish spelling variants) with TF-IDF weights, and one logistic regression per label, class-balanced. Dependency-free TypeScript.</li>
           <li><b>Active learning:</b> after 40 random training labels, picks rotate between comments the model is least sure about, likely examples of the rarest label, rule-flagged comments and random ones.</li>

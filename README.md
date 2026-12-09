@@ -96,23 +96,34 @@ Each collected record keeps a link to the original and a pseudonymised author. R
   Sources with “Allow processing by an external AI provider” turned off always use the local classifier.
   Model defaults to `claude-opus-5-5`; override with `INSIGHTLAB_CLAUDE_MODEL`.
 
-## ML Lab (machine learning, in progress)
+## ML Lab (machine learning)
 
-**ML Lab** (sidebar) trains a local text classifier and checks it against the keyword rules. No numbers are reported yet: a result appears only after an analyst has labelled the records.
+**ML Lab** (sidebar) trains a local text classifier and measures it against the keyword rules on a frozen random test set.
 
-- **What it predicts:** three yes/no labels for each comment. Is it relevant feedback? Does it ask a question (usage, timing, safety, buying)? Does it report a problem?
-- **Labels come from a person.** The labelling screen (`/ml/label`) hides the rules' answer so it can't sway the labeller. Keys: 1/2/3 toggle a label, Enter saves, S skips, U undoes.
-- **Honest evaluation:**
-  - A frozen random sample of 200 de-duplicated Mosaic records is used only for testing.
+**First result.** The labels were assigned by Claude, an AI annotator, not a human. Treat these figures as agreement with Claude's judgement, not human-verified accuracy. There were 340 training labels and 200 test labels.
+
+| Label (test positives) | Keyword rules F1 | ML F1 | Verdict (95% CI of the F1 difference) |
+|---|---|---|---|
+| Relevant feedback (131/200) | 73% | 84% | ML better (+3 to +18 pts) |
+| Asks a question (37/200) | 41% | 69% | ML better (+9 to +47 pts) |
+| Reports a problem (21/200) | 68% | 30% | Rules better (−58 to −20 pts) |
+
+What this means:
+- **Questions:** ML finds about twice as many as the rules (recall 68% vs 30%). Most are Hinglish safety and usage questions such as "koi side effect hai kya", which the keyword lists miss.
+- **Problems:** the rules stay the better detector. There were only 40 training examples, many of them short ("Bakwas"). The model was not re-tuned on the test set after seeing this.
+- **Pipeline:** the existing analysis is unchanged, and ML predictions are stored separately.
+- **Better evidence:** an analyst can relabel the test set in `/ml/label` to get a human-checked result.
+
+How it works:
+- **Labels:** three yes/no labels per comment: relevant, question, problem. The labelling screen hides the rules' answer. Keys: 1/2/3 toggle a label, Enter saves, S skips, U undoes. Each label records who made it, a human or Claude.
+- **Evaluation:**
+  - The test set is 200 de-duplicated Mosaic records, drawn at random once and frozen.
   - Training never sees a test record or any comment with the same text.
-  - Model settings are chosen by 5-fold cross-validation on the training labels.
-  - Results show precision, recall and F1 with raw counts, plus a 95% bootstrap interval for the ML-minus-rules difference. If ML doesn't beat the rules, the page says so.
+  - Regularisation is chosen by 5-fold cross-validation on the training labels. The threshold is tuned on the randomly picked training rows.
+  - Precision, recall and F1 are shown with raw counts and a 95% bootstrap interval.
 - **Model:** hashed word and character n-grams with TF-IDF, which copes with Hinglish spelling variants. One class-balanced logistic regression per label, in dependency-free TypeScript (`lib/ml/`).
-- **Active learning:** after 40 random training labels, the next comments are chosen to rotate between three kinds: ones the model is least sure about, likely examples of the rarest label, and comments the rules flag (training set only).
-- **Privacy and limits:**
-  - Everything runs locally. Labels, the model and predictions live only in the git-ignored SQLite database.
-  - ML never changes the existing analysis, problems or scores.
-- **Minimum before trusting it:** about 150 test labels and 200 training labels.
+- **Active learning:** after random picks, the next comments rotate between ones the model is unsure about, likely rare cases, rule-flagged comments (training only) and random ones.
+- **Privacy:** labels, the model and predictions live only in the git-ignored SQLite database. The app sends no text anywhere. Claude read the public review and comment texts only to label them, at the analyst's request.
 
 ## Research rules built into the product
 
