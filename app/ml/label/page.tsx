@@ -16,7 +16,7 @@ export default async function Label({ searchParams }: { searchParams: Promise<{ 
         title={split === "test" ? "Label the test set" : "Label training examples"}
         subtitle={split === "test"
           ? "A frozen random sample of Mosaic records. These labels are only ever used to measure the model and the keyword rules — never to train."
-          : "Records chosen to teach the model. After the first 40, the model picks the comments it is least sure about (active learning)."} />
+          : "Records chosen to teach the model. After the first 40, picks rotate between comments the model is unsure about, likely rare cases and random ones (active learning)."} />
       {item
         ? <MlLabeller item={item} split={split} info={LABEL_INFO} done={split === "test" ? p.test : p.train} target={split === "test" ? MIN_TEST : MIN_TRAIN} />
         : <Empty title="Nothing left to label here" action={<Link href="/ml" className="btn-primary">Back to ML Lab</Link>}>Every record in this set has been labelled or skipped.</Empty>}

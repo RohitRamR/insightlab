@@ -150,16 +150,27 @@ export function crossValProbs(xs: Sparse[], ys: boolean[], l2: number, k = 5, se
 }
 
 /** Pick regularisation strength and decision threshold by cross-validated F1 on the training set. */
-export function select(xs: Sparse[], ys: boolean[]) {
-  let best = { l2: 1e-4, threshold: 0.5, cvF1: -1 };
-  for (const l2 of [1e-5, 1e-4, 1e-3]) {
+/**
+ * Regularisation is chosen by cross-validated F1 on all training rows. The threshold is then tuned on the
+ * randomly picked rows (natural base rate) when they hold at least 15 positives — actively picked rows
+ * over-represent rare labels and would make the model over-flag on real data — otherwise on all rows.
+ */
+export function select(xs: Sparse[], ys: boolean[], natural?: boolean[]) {
+  const sweep = (P: number[], Y: boolean[]) => {
+    let bt = 0.5, bf = -1;
+    for (let t = 0.1; t <= 0.9001; t += 0.05) { const s = f1(confusion(P.map((p) => p >= t), Y)); if (s > bf) { bf = s; bt = +t.toFixed(2); } }
+    return { t: bt, f: bf };
+  };
+  let best = { l2: 1e-4, cvF1: -1, probs: [] as number[] };
+  for (const l2 of [1e-6, 1e-5, 1e-4, 1e-3, 1e-2]) {
     const probs = crossValProbs(xs, ys, l2);
-    for (let t = 0.2; t <= 0.8001; t += 0.05) {
-      const s = f1(confusion(probs.map((p) => p >= t), ys));
-      if (s > best.cvF1) best = { l2, threshold: +t.toFixed(2), cvF1: s };
-    }
+    const f = sweep(probs, ys).f;
+    if (f > best.cvF1) best = { l2, cvF1: f, probs };
   }
-  return best;
+  const useNat = !!natural && ys.filter((y, i) => y && natural[i]).length >= 15;
+  const keep = (i: number) => !useNat || natural![i];
+  const th = sweep(best.probs.filter((_, i) => keep(i)), ys.filter((_, i) => keep(i)));
+  return { l2: best.l2, threshold: th.t, cvF1: best.cvF1 };
 }
 
 /** 95% bootstrap interval for F1(ml) − F1(rules) on the same test records. */

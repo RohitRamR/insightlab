@@ -91,7 +91,7 @@ export function nextToLabel(split: "test" | "train"): { id: string; text: string
   const labelledTexts = new Set(all<{ t: string }>(`SELECT f.original_text AS t FROM feedback_records f JOIN ml_labels l ON l.feedback_id = f.id`).map((r) => normalise(r.t)));
   const pool = records().filter((r) => !testIds.has(r.id) && !done.has(r.id) && !testTexts.has(normalise(r.text)) && !labelledTexts.has(normalise(r.text)) && normalise(r.text).length > 0);
   if (!pool.length) return null;
-  const rand = rng(Date.now() % 100000);
+  const rand = rng(1000 + done.size); // stable between renders, changes after each save/skip
   const sample = Array.from({ length: Math.min(3000, pool.length) }, () => pool[Math.floor(rand() * pool.length)]);
   const nTrain = get<{ n: number }>("SELECT COUNT(*) AS n FROM ml_labels WHERE split = 'train'")!.n;
   // First 40 picks are random so the model sees the natural mix. After that, rotate:
@@ -134,7 +134,7 @@ export function undoLast(split: "test" | "train") {
   cache = null;
 }
 
-type LabelRow = { feedback_id: string; split: string; relevant: number; question: number; problem: number; text: string };
+type LabelRow = { feedback_id: string; split: string; picked_by: string; relevant: number; question: number; problem: number; text: string };
 const labelled = () => all<LabelRow>(`SELECT l.*, f.original_text AS text FROM ml_labels l JOIN feedback_records f ON f.id = l.feedback_id`);
 
 let idfCache: Float32Array | null = null;
@@ -179,7 +179,7 @@ export function trainAndEvaluate(): RunMetrics {
   const results: LabelResult[] = [];
   for (const l of LABELS) {
     const ytr = tr.map((r) => !!r[l]);
-    const sel = select(xtr, ytr);
+    const sel = select(xtr, ytr, tr.map((r) => r.picked_by === "random"));
     const m = train(xtr, ytr, { l2: sel.l2, seed: 5 });
     models[l] = m; thresholds[l] = sel.threshold;
     const gold = te.map((r) => !!r[l]);

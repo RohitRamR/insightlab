@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { labelAction, skipAction, undoAction } from "@/app/ml/actions";
 
@@ -14,7 +13,6 @@ export function MlLabeller({ item, split, info, done, target }: {
   info: Record<Label, { title: string; key: string; help: string }>;
   done: number; target: number;
 }) {
-  const router = useRouter();
   const [v, setV] = useState<Record<Label, boolean>>({ relevant: false, question: false, problem: false });
   const [pending, start] = useTransition();
   const [itemId, setItemId] = useState(item.id);
@@ -26,13 +24,14 @@ export function MlLabeller({ item, split, info, done, target }: {
     if (l === "relevant" && !n.relevant) { n.question = false; n.problem = false; }
     return n;
   }), []);
-  const save = useCallback(() => start(async () => { await labelAction(item.id, split, v, item.pickedBy); router.refresh(); }), [item, split, v, router]);
-  const skip = useCallback(() => start(async () => { await skipAction(item.id); router.refresh(); }), [item, router]);
-  const undo = useCallback(() => start(async () => { await undoAction(split); router.refresh(); }), [split, router]);
+  const save = useCallback(() => start(async () => { await labelAction(item.id, split, v, item.pickedBy); }), [item, split, v]);
+  const skip = useCallback(() => start(async () => { await skipAction(item.id); }), [item]);
+  const undo = useCallback(() => start(async () => { await undoAction(split); }), [split]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (pending || e.metaKey || e.ctrlKey) return;
+      const t = e.target as HTMLElement | null;
+      if (pending || e.metaKey || e.ctrlKey || e.altKey || (t && (t.closest("input, textarea, select, [contenteditable=true]")))) return;
       if (KEYS[e.key]) { e.preventDefault(); toggle(KEYS[e.key]); }
       else if (e.key === "Enter") { e.preventDefault(); save(); }
       else if (e.key.toLowerCase() === "s") { e.preventDefault(); skip(); }
@@ -46,7 +45,7 @@ export function MlLabeller({ item, split, info, done, target }: {
     <div className="mx-auto max-w-3xl">
       <div className="mb-3 flex items-center justify-between text-xs text-muted">
         <span>{split === "test" ? "Test set" : "Training set"} · {done} labelled{target ? ` · aim for ${target}` : ""}</span>
-        <span>Picked by: {item.pickedBy}</span>
+        <span>{split === "test" ? "Random test sample" : `${item.left.toLocaleString()} records in pool`}</span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded bg-subtle"><div className="h-full bg-primary" style={{ width: `${Math.min(100, (100 * done) / Math.max(1, target))}%` }} /></div>
 
