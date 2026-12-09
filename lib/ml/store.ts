@@ -4,7 +4,7 @@
  * Everything lives in the local SQLite database (git-ignored). The existing heuristic analysis,
  * clusters and scores are never modified.
  */
-import { all, db, get, now, run, tx } from "@/lib/db";
+import { READ_ONLY, all, db, get, now, run, tx } from "@/lib/db";
 import { THEMES } from "@/lib/benchmark";
 import {
   type Binary, type Counts, type Sparse, DIM, bootstrapDiff, confusion, f1, fitIdf, normalise, precision, recall, rng, score, select, train, vectorise,
@@ -22,6 +22,7 @@ export const MIN_TEST = 150;
 export const MIN_TRAIN = 200;
 
 function ensure() {
+  if (READ_ONLY) return; // the demo snapshot already has these tables
   db().exec(`
     CREATE TABLE IF NOT EXISTS ml_test_set (feedback_id TEXT PRIMARY KEY, ord INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS ml_labels (

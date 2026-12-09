@@ -68,6 +68,11 @@ export function Shell({ children, projects, current, sample, provider }: {
       )}
       <div className="lg:pl-60">
         <TopBar projects={projects} current={current} onMenu={() => setOpen(true)} />
+        {process.env.NEXT_PUBLIC_INSIGHTLAB_READONLY === "1" && (
+          <div className="no-print border-b border-primary/20 bg-primary-soft px-4 py-2 text-center text-xs font-medium text-primary">
+            Read-only demo: a snapshot of the research database. Changes, syncs and training are switched off. Independent student project — not affiliated with Mosaic Wellness.
+          </div>
+        )}
         {sample && (
           <div className="no-print border-b border-warn/30 bg-warn-soft px-4 py-2 text-center text-xs font-medium text-[#7a4a0e]">
             Synthetic sample data is loaded. It is invented for demonstration and is not customer research. Remove it in <Link href="/settings#sample" className="underline">Settings</Link>.

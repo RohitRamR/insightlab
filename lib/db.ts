@@ -11,7 +11,9 @@ import crypto from "node:crypto";
  * feedback_analyses and is linked back through explicit evidence_links rows.
  */
 
-const DB_PATH = process.env.INSIGHTLAB_DB_PATH || path.join(process.cwd(), "data", "insightlab.db");
+/** Hosted demo: a read-only snapshot of the database, bundled with the deployment. Every write is refused. */
+export const READ_ONLY = process.env.INSIGHTLAB_READONLY === "1";
+const DB_PATH = process.env.INSIGHTLAB_DB_PATH || path.join(process.cwd(), "data", READ_ONLY ? "insightlab-demo.db" : "insightlab.db");
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -178,6 +180,7 @@ CREATE TABLE IF NOT EXISTS audit_logs (
 type G = typeof globalThis & { __insightlabDb?: DatabaseSync };
 
 function open(): DatabaseSync {
+  if (READ_ONLY) return new DatabaseSync(DB_PATH, { readOnly: true });
   fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
   const db = new DatabaseSync(DB_PATH);
   db.exec(SCHEMA);

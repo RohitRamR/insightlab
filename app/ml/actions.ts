@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { READ_ONLY } from "@/lib/db";
 import { saveLabel, skip, trainAndEvaluate, undoLast, type Label } from "@/lib/ml/store";
 
 export async function labelAction(id: string, split: "test" | "train", v: Record<Label, boolean>, pickedBy: string) {
@@ -16,6 +17,7 @@ export async function undoAction(split: "test" | "train") {
   revalidatePath("/ml/label");
 }
 export async function trainAction() {
+  if (READ_ONLY) return { error: "This is a read-only demo — training runs on the local copy." };
   try {
     trainAndEvaluate();
   } catch (e) {
