@@ -96,6 +96,24 @@ Each collected record keeps a link to the original and a pseudonymised author. R
   Sources with “Allow processing by an external AI provider” turned off always use the local classifier.
   Model defaults to `claude-opus-5-5`; override with `INSIGHTLAB_CLAUDE_MODEL`.
 
+## ML Lab (machine learning, in progress)
+
+**ML Lab** (sidebar) trains a local text classifier and checks it against the keyword rules. No numbers are reported yet: a result appears only after an analyst has labelled the records.
+
+- **What it predicts:** three yes/no labels for each comment. Is it relevant feedback? Does it ask a question (usage, timing, safety, buying)? Does it report a problem?
+- **Labels come from a person.** The labelling screen (`/ml/label`) hides the rules' answer so it can't sway the labeller. Keys: 1/2/3 toggle a label, Enter saves, S skips, U undoes.
+- **Honest evaluation:**
+  - A frozen random sample of 200 de-duplicated Mosaic records is used only for testing.
+  - Training never sees a test record or any comment with the same text.
+  - Model settings are chosen by 5-fold cross-validation on the training labels.
+  - Results show precision, recall and F1 with raw counts, plus a 95% bootstrap interval for the ML-minus-rules difference. If ML doesn't beat the rules, the page says so.
+- **Model:** hashed word and character n-grams with TF-IDF, which copes with Hinglish spelling variants. One class-balanced logistic regression per label, in dependency-free TypeScript (`lib/ml/`).
+- **Active learning:** after 40 random training labels, the next comments are chosen to rotate between three kinds: ones the model is least sure about, likely examples of the rarest label, and comments the rules flag (training set only).
+- **Privacy and limits:**
+  - Everything runs locally. Labels, the model and predictions live only in the git-ignored SQLite database.
+  - ML never changes the existing analysis, problems or scores.
+- **Minimum before trusting it:** about 150 test labels and 200 training labels.
+
 ## Research rules built into the product
 
 - Original feedback is stored verbatim and never edited; analyst corrections are stored separately and survive re-analysis.
