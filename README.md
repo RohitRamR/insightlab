@@ -18,7 +18,7 @@ An independent student project, not affiliated with or endorsed by Mosaic Wellne
 The challenge asks for a problem that real customers have. Instead of guessing, I:
 
 1. **Collected** public feedback through official APIs and feeds only: Apple App Store reviews (Apple's public review feed) and YouTube comments (YouTube Data API). Sources whose terms or robots.txt forbid scraping were checked and rejected: Amazon, Flipkart, Nykaa, Google Play, Trustpilot, MouthShut and the brand's own site. Reddit needs an approved API registration, which I didn't have.
-2. **Analysed** it with a local, rule-based classifier written for English and Hinglish wellness feedback (`lib/analysis/lexicon.ts`). In my run, **all 22,590 analyses used this local classifier, not an LLM.** Claude is available as an option, but it's switched off unless an analyst enables it and confirms the right to send the data.
+2. **Analysed** it with a local, rule-based classifier written for English and Hinglish wellness feedback (`lib/analysis/lexicon.ts`). In my run, **all 22,590 analyses used this local classifier, not an LLM.** (Separately, Claude read about 700 public comments to label them for ML Lab, at my request; see ML Lab below.) Claude is available as an option, but it's switched off unless an analyst enables it and confirms the right to send the data.
 3. **Benchmarked** the Mosaic brands against six competitors (Traya, Bold Care, OZiva, Plix, Gritzo, PediaSure): about 5,800 Mosaic records and 16,700 competitor records, compared theme by theme with denominators shown (`/benchmark`).
 4. **Grouped** records into problem clusters, each linked to its evidence, and **scored** opportunities:
 

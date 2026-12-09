@@ -37,7 +37,7 @@ export default async function MlLab() {
   return (
     <>
       <PageHeader title="ML Lab"
-        subtitle="Trains a local text classifier on labelled comments and measures it against the keyword rules on a frozen random test set. Runs entirely on this computer; no customer text is sent anywhere. The existing analysis, problems and scores are not changed."
+        subtitle="Trains a local text classifier on labelled comments and measures it against the keyword rules on a frozen random test set. The app runs entirely on this computer and sends no customer text anywhere. The existing analysis, problems and scores are not changed."
         actions={<TrainButton disabled={p.test < 20 || p.train < 20} />} />
 
       <div className="grid gap-3 sm:grid-cols-3">

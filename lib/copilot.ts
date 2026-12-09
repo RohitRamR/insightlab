@@ -11,25 +11,34 @@ import { THEMES } from "@/lib/benchmark";
 
 export const CHECKER_BASE = "https://ontrack-rho.vercel.app/check";
 
-/** Products the OnTrack checker covers, matched loosely in the comment text. */
-const CHECKER_MATCH: { rx: RegExp; id: string | null; label: string }[] = [
-  { rx: /minoxifin|growmax\s*(\+|plus)|finasteride|fina?ster|finax/i, id: null, label: "minoxidil / finasteride products" },
-  { rx: /minoxid|minox|growmax|beardmax|minoxi/i, id: "mm-growmax-5", label: "minoxidil 5%" },
-  { rx: /ketocon|keto\s*shampoo|dandruff\s*shampoo/i, id: "mm-ketoconazole-shampoo", label: "ketoconazole shampoo" },
+/** Products the OnTrack checker covers (all scalp/hair products), matched loosely in the comment text. Beard use is not covered: the minoxidil label is scalp-only. */
+type Match = { link: string; kind: "minoxidil" | "finasteride" | "shampoo"; label: string };
+const CHECKER_MATCH: { rx: RegExp; m: Match | null }[] = [
+  { rx: /beard/i, m: null }, // beard products: no checker page
+  { rx: /minoxifin|growmax\s*(\+|plus)|finasteride|fina?ster|finax/i, m: { link: CHECKER_BASE, kind: "finasteride", label: "finasteride products" } },
+  { rx: /minoxid|minox|growmax/i, m: { link: `${CHECKER_BASE}/mm-growmax-5`, kind: "minoxidil", label: "minoxidil 5%" } },
+  { rx: /ketocon|keto\s*shampoo|dandruff\s*shampoo/i, m: { link: `${CHECKER_BASE}/mm-ketoconazole-shampoo`, kind: "shampoo", label: "ketoconazole shampoo" } },
 ];
+const match = (text: string): Match | null => CHECKER_MATCH.find((c) => c.rx.test(text))?.m ?? null;
 
-export type Topic = { key: string; label: string; reply: (link: string | null) => string };
+export type Topic = { key: string; label: string; reply: (m: Match | null) => string };
 const consult = "Please don't start or change anything based on a comment — a doctor can look at your situation properly.";
+/** Hair-specific wording is used only when the comment names a hair product the checker covers; otherwise replies stay generic
+ *  (Mosaic's comments also cover kids' nutrition, women's wellness and more). */
 export const TOPICS: Topic[] = [
-  { key: "q_safe", label: "“Is it safe for me?” (age, pregnancy, conditions)", reply: (l) => `Thanks for asking — whether it suits you depends on your health, so we can't say yes or no here. ${l ? `You can check your answers against the product label in a minute: ${l} . ` : "Please check the label on the pack first. "}${consult}` },
-  { key: "q_howto", label: "“How do I use it?” (dose, timing, combining)", reply: (l) => `Good question! The directions on the pack leaflet are the place to start${l ? ` — you can also see them here, with a quick label check: ${l}` : ""}. If you're combining it with other products or medicines, please check with a doctor first.` },
-  { key: "q_howlong", label: "“How long until results?”", reply: (l) => l
-    ? `Results take time and vary from person to person — for example, the minoxidil label says regrowth can start around 2 months and some people need 4 months or more. Directions and a quick label check: ${l} . If you see no change after that, speak to a doctor.`
-    : `Results take time and vary from person to person, so please give it the time the pack suggests and keep using it as directed. If you're unsure whether it's working, a doctor can review it with you.` },
-  { key: "q_stop", label: "“What happens if I stop?”", reply: () => `Please don't stop or change a treatment without speaking to your doctor first — they can plan it with you. For some treatments, hair loss returns after stopping.` },
-  { key: "q_normal", label: "“Is this normal? Is it working?”", reply: (l) => `Thanks for sharing. Some changes can be expected, but anything that worries you — and any chest pain, dizziness, swelling or a rash — needs a doctor's view.${l ? ` The label's warning signs are listed here: ${l}` : ""}` },
-  { key: "q_which", label: "“Which product / stage should I choose?”", reply: () => `It depends on your type and stage of hair loss, so it's best decided with a doctor who can see your scalp. Please avoid choosing a medicine from comments alone.` },
-  { key: "other", label: "Other questions", reply: (l) => `Thanks for your question! ${l ? `For this product, you can check the label and directions here: ${l} . ` : ""}For anything about your own health, please ask a doctor or pharmacist.` },
+  { key: "q_safe", label: "“Is it safe for me?” (age, pregnancy, conditions)", reply: (m) => `Thanks for asking — whether it suits you depends on your health, so we can't say yes or no here. ${m ? `You can check your answers against the product label in a minute: ${m.link} . ` : "Please read the label on the pack first. "}${consult}` },
+  { key: "q_howto", label: "“How do I use it?” (dose, timing, combining)", reply: (m) => `Good question! The directions on the pack are the place to start${m ? ` — you can also see them here, with a quick label check: ${m.link}` : ""}. If you're combining it with other products or medicines, please check with a doctor first.` },
+  { key: "q_howlong", label: "“How long until results?”", reply: (m) => m?.kind === "minoxidil"
+    ? `Results take time and vary from person to person — the minoxidil label says regrowth can start around 2 months and some people need 4 months or more. Directions and a quick label check: ${m.link} . If you see no change after that, speak to a doctor.`
+    : `Results take time and vary from person to person, so please use it as the pack directs.${m ? ` Directions and a quick label check: ${m.link} .` : ""} If you're unsure whether it's working, a doctor can review it with you.` },
+  { key: "q_stop", label: "“What happens if I stop?”", reply: (m) => m?.kind === "minoxidil"
+    ? `Please talk to your doctor before stopping or changing a treatment. The minoxidil label says hair loss returns when you stop using it. More here: ${m.link}`
+    : `Please talk to your doctor before stopping or changing a treatment — they can plan it with you.` },
+  { key: "q_normal", label: "“Is this normal? Is it working?”", reply: (m) => `Thanks for sharing. Anything that worries you needs a doctor's view${m ? ` — the label's warning signs are listed here: ${m.link}` : ""}. If you have a reaction, stop and contact a doctor.` },
+  { key: "q_which", label: "“Which product / stage should I choose?”", reply: (m) => m
+    ? `It depends on your type and stage of hair loss, so it's best decided with a doctor who can see your scalp. Please avoid choosing a medicine from comments alone.`
+    : `The right choice depends on your needs and health, so it's best to ask a doctor or our team directly rather than choosing from comments.` },
+  { key: "other", label: "Other questions", reply: (m) => `Thanks for your question! ${m ? `For this product, you can check the label and directions here: ${m.link} . ` : ""}For anything about your own health, please ask a doctor or pharmacist.` },
 ];
 
 export type CopilotItem = { id: string; text: string; url: string | null; product: string | null; topic: string; draft: string; p: number | null };
@@ -51,10 +60,9 @@ export function copilot(perGroup = 6): CopilotData {
   const byTopic = new Map<string, CopilotItem[]>(TOPICS.map((t) => [t.key, []]));
   for (const r of rows) {
     const topic = qThemes.find((t) => t.rx.test(r.text))?.key ?? "other";
-    const m = CHECKER_MATCH.find((c) => c.rx.test(r.text));
-    const link = m ? (m.id ? `${CHECKER_BASE}/${m.id}` : CHECKER_BASE) : null;
+    const m = match(r.text);
     const t = TOPICS.find((x) => x.key === topic)!;
-    byTopic.get(topic)!.push({ id: r.id, text: r.text, url: r.url, product: m?.label ?? null, topic, draft: t.reply(link), p: r.p });
+    byTopic.get(topic)!.push({ id: r.id, text: r.text, url: r.url, product: m?.label ?? null, topic, draft: t.reply(m), p: r.p });
   }
   return {
     source: thr != null ? "ml" : "rules", total: rows.length, aiLabels: (metrics?.labellers?.claude ?? 0) > 0,
