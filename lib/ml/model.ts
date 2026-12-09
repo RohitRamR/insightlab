@@ -67,17 +67,19 @@ export function fitIdf(texts: string[]): Float32Array {
   return idf;
 }
 
-export function vectorise(text: string, idf: Float32Array): Sparse {
+/** extra: side signals (e.g. keyword-rule verdicts, star rating) added after normalisation with weight 1. */
+export function vectorise(text: string, idf: Float32Array, extra: string[] = []): Sparse {
   const m = counts(text);
-  const idx = new Int32Array(m.size);
-  const val = new Float32Array(m.size);
+  const idx = new Int32Array(m.size + extra.length);
+  const val = new Float32Array(m.size + extra.length);
   let i = 0, norm = 0;
   for (const [k, c] of m) {
     const v = (1 + Math.log(c)) * idf[k];
     idx[i] = k; val[i] = v; norm += v * v; i++;
   }
   norm = Math.sqrt(norm) || 1;
-  for (let j = 0; j < val.length; j++) val[j] /= norm;
+  for (let j = 0; j < m.size; j++) val[j] /= norm;
+  extra.forEach((e, j) => { idx[m.size + j] = hash(`x:${e}`); val[m.size + j] = 1; });
   return { idx, val };
 }
 

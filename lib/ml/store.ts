@@ -55,6 +55,16 @@ export function ruleVerdict(r: Rec): Record<Label, boolean> {
   };
 }
 
+/** Side signals for the hybrid model: the keyword rules' verdicts and theme hits, star rating and lexicon sentiment. */
+export function extras(r: Rec): string[] {
+  const v = ruleVerdict(r);
+  const out = LABELS.filter((l) => v[l]).map((l) => `rule_${l}`);
+  for (const t of THEMES) if (t.rx.test(r.text)) out.push(`theme_${t.key}`);
+  out.push(`rating_${r.rating == null ? "na" : r.rating <= 2 ? "low" : r.rating === 3 ? "mid" : "high"}`);
+  out.push(`sent_${r.sentiment ?? "na"}`);
+  return out;
+}
+
 /** Creates the frozen test set once: a seeded random sample of de-duplicated Mosaic records. */
 function testSet(): string[] {
   ensure();
@@ -161,6 +171,8 @@ function quickModel() {
 
 export type LabelResult = {
   label: Label; testN: number; positives: number; threshold: number; l2: number; cvF1: number;
+  /** Feature set chosen by cross-validation on training data: text n-grams only, or n-grams + rule/rating signals. */
+  features?: "text" | "hybrid"; cvF1Text?: number; cvF1Hybrid?: number;
   ml: Counts & { p: number; r: number; f1: number }; rules: Counts & { p: number; r: number; f1: number };
   diffCI: { lo: number; hi: number };
 };
@@ -176,21 +188,27 @@ export function trainAndEvaluate(): RunMetrics {
   const tr = rows.filter((r) => r.split === "train"), te = rows.filter((r) => r.split === "test");
   if (tr.length < 20 || te.length < 20) throw new Error("Label at least 20 test and 20 training records first.");
   const I = idf();
-  const xtr = tr.map((r) => vectorise(r.text, I)), xte = te.map((r) => vectorise(r.text, I));
   const recById = new Map(records().map((r) => [r.id, r]));
-  const models = {} as Record<Label, Binary>, thresholds = {} as Record<Label, number>;
+  const vec = (r: { feedback_id: string; text: string }, hybrid: boolean) => vectorise(r.text, I, hybrid ? extras(recById.get(r.feedback_id)!) : []);
+  const X = { text: { tr: tr.map((r) => vec(r, false)), te: te.map((r) => vec(r, false)) }, hybrid: { tr: tr.map((r) => vec(r, true)), te: te.map((r) => vec(r, true)) } };
+  const natural = tr.map((r) => r.picked_by === "random");
+  const models = {} as Record<Label, Binary>, thresholds = {} as Record<Label, number>, feats = {} as Record<Label, "text" | "hybrid">;
   const results: LabelResult[] = [];
   for (const l of LABELS) {
     const ytr = tr.map((r) => !!r[l]);
-    const sel = select(xtr, ytr, tr.map((r) => r.picked_by === "random"));
-    const m = train(xtr, ytr, { l2: sel.l2, seed: 5 });
-    models[l] = m; thresholds[l] = sel.threshold;
+    // Choose the feature set by cross-validation on the training labels only; the test set is not consulted.
+    const selT = select(X.text.tr, ytr, natural), selH = select(X.hybrid.tr, ytr, natural);
+    const f: "text" | "hybrid" = selH.cvF1 > selT.cvF1 ? "hybrid" : "text";
+    const sel = f === "hybrid" ? selH : selT;
+    const m = train(X[f].tr, ytr, { l2: sel.l2, seed: 5 });
+    models[l] = m; thresholds[l] = sel.threshold; feats[l] = f;
     const gold = te.map((r) => !!r[l]);
-    const ml = xte.map((x) => score(m, x) >= sel.threshold);
+    const ml = X[f].te.map((x) => score(m, x) >= sel.threshold);
     const rules = te.map((r) => ruleVerdict(recById.get(r.feedback_id)!)[l]);
     const cm = confusion(ml, gold), cr = confusion(rules, gold);
     results.push({
       label: l, testN: te.length, positives: gold.filter(Boolean).length, threshold: sel.threshold, l2: sel.l2, cvF1: sel.cvF1,
+      features: f, cvF1Text: selT.cvF1, cvF1Hybrid: selH.cvF1,
       ml: { ...cm, p: precision(cm), r: recall(cm), f1: f1(cm) }, rules: { ...cr, p: precision(cr), r: recall(cr), f1: f1(cr) },
       diffCI: bootstrapDiff(ml, rules, gold),
     });
@@ -210,8 +228,8 @@ export function trainAndEvaluate(): RunMetrics {
     run("DELETE FROM ml_predictions");
     const ins = db().prepare("INSERT INTO ml_predictions (feedback_id, run_id, relevant, question, problem) VALUES (?,?,?,?,?)");
     for (const r of all_) {
-      const x = vectorise(r.text, I);
-      const p = LABELS.map((l) => score(models[l], x));
+      const xt = vectorise(r.text, I), xh = vectorise(r.text, I, extras(r));
+      const p = LABELS.map((l) => score(models[l], feats[l] === "hybrid" ? xh : xt));
       ins.run(r.id, id, p[0], p[1], p[2]);
       if (!r.mosaic) continue;
       const rv = ruleVerdict(r);

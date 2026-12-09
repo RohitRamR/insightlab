@@ -12,7 +12,8 @@ function Row({ r }: { r: LabelResult }) {
   const better = r.diffCI.lo > 0, worse = r.diffCI.hi < 0;
   return (
     <tr className="border-t border-line align-top">
-      <td className="py-2 pr-3 font-medium">{LABEL_INFO[r.label].title}<div className="text-xs font-normal text-faint">{r.positives} of {r.testN} test records are “yes”</div></td>
+      <td className="py-2 pr-3 font-medium">{LABEL_INFO[r.label].title}<div className="text-xs font-normal text-faint">{r.positives} of {r.testN} test records are “yes”</div>
+        {r.features && <div className="text-xs font-normal text-faint">model: {r.features === "hybrid" ? "text + rule & rating signals" : "text only"} · training CV F1: text {pc(r.cvF1Text ?? 0)}, hybrid {pc(r.cvF1Hybrid ?? 0)}</div>}</td>
       {[r.rules, r.ml].map((m, i) => (
         <td key={i} className="py-2 pr-3 tabular-nums">
           <div className="font-semibold">F1 {pc(m.f1)}</div>
@@ -61,7 +62,7 @@ export default async function MlLab() {
               <thead><tr className="text-left text-xs text-muted"><th className="pb-2">Label</th><th className="pb-2">Keyword rules</th><th className="pb-2">ML model</th><th className="pb-2">Verdict</th></tr></thead>
               <tbody>{m.results.map((r) => <Row key={r.label} r={r} />)}</tbody>
             </table>
-            <p className="mt-3 text-xs text-faint">F1 balances precision (how many flagged records are right) and recall (how many true cases are found). Model settings were chosen by 5-fold cross-validation on the training labels only; the test set was used once. “No clear difference” means the 95% bootstrap interval includes zero.</p>
+            <p className="mt-3 text-xs text-faint">F1 balances precision (how many flagged records are right) and recall (how many true cases are found). Model settings and the feature set were chosen by 5-fold cross-validation on the training labels only; the test set is never used to choose anything. Each training run is scored on it, so the run history is the record of how often it was looked at. “No clear difference” means the 95% bootstrap interval includes zero.</p>
           </Card>
 
           {m.corpus && (
@@ -93,7 +94,7 @@ export default async function MlLab() {
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted">
           <li><b>Labels:</b> three yes/no questions per comment, labelled without seeing the rules’ answer — by an analyst in the labelling screen, or by an AI annotator (flagged above when used).</li>
           <li><b>Test set:</b> {p.testSize} Mosaic records drawn at random once and frozen. Duplicate texts are removed, and training never uses a test record or any record with the same text.</li>
-          <li><b>Model:</b> word and character n-grams (handles Hinglish spelling variants) with TF-IDF weights, and one logistic regression per label, class-balanced. Dependency-free TypeScript.</li>
+          <li><b>Model:</b> word and character n-grams (handles Hinglish spelling variants) with TF-IDF weights, optionally plus the keyword rules’ verdicts, star rating and sentiment as extra signals (a hybrid). One class-balanced logistic regression per label; cross-validation on training data picks text-only or hybrid. Dependency-free TypeScript.</li>
           <li><b>Active learning:</b> after 40 random training labels, picks rotate between comments the model is least sure about, likely examples of the rarest label, rule-flagged comments and random ones.</li>
           <li><b>Honesty:</b> results are reported with raw counts and a 95% bootstrap interval. If ML doesn’t beat the rules, this page says so.</li>
         </ul>
