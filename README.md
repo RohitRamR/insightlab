@@ -149,16 +149,16 @@ How it works:
 - Competitor comparisons show “Evidence needed” when evidence is thin; competitor prices require a source and date.
 - Reports carry a data cut-off, methodology, limitations, and exclude customer names/contact details.
 
-## Hosted demo (read-only, password-protected)
+## Hosted demo (read-only, public)
 
-- **Live:** https://insightlab-nine.vercel.app. It is password-protected because the database holds real public YouTube comments and App Store reviews. The password is shared only with reviewers.
+- **Live:** https://insightlab-nine.vercel.app. It is public. It shows real public YouTube comments and App Store reviews, with commenters shown only as random codes. An optional password gate (`INSIGHTLAB_PASSWORD`) is available but currently off.
 - **What it is:** a snapshot of the research database (`data/insightlab-demo.db`, git-ignored), bundled with the deployment and opened read-only. Changes, syncs and training are switched off; a banner says so.
 - **To deploy:**
   1. Refresh the snapshot with `sqlite3 data/insightlab.db "VACUUM INTO 'data/insightlab-demo.db'"`.
   2. Then run `sqlite3 data/insightlab-demo.db "PRAGMA journal_mode=DELETE"`.
   3. Then run `npx vercel deploy --prod` from this folder.
 - **Why not deploy on push:** auto-deploys from GitHub are off, because the repository doesn't contain the database.
-- **Settings:** `INSIGHTLAB_READONLY=1` turns on read-only mode, and `INSIGHTLAB_PASSWORD` sets the password, checked in `proxy.ts`. Locally neither is set, and the app works as before.
+- **Settings:** `INSIGHTLAB_READONLY=1` turns on read-only mode, and `INSIGHTLAB_PASSWORD`, if set, turns on a password gate checked in `proxy.ts`. Locally neither is set, and the app works as before.
 - **Data freshness:** YouTube's API policies limit how long stored comment data may be kept without refreshing. Re-sync or remove the demo after the review period.
 
 ## Moving to Supabase (multi-user)
